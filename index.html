@@ -1,0 +1,759 @@
+<title>오늘 몇 시 마감?</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: one centered column of cards on a cool-grey plane; the hero figure (예상 마감 시각) leads. */
+:root {
+  color-scheme: light;
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --ink: #1a1d21;
+  --ink-2: #636a73;
+  --line: #e4e7eb;
+  --accent: #257de0;
+  --accent-deep: #1b64be;
+  --meter-track: #cce3fd;
+  --good-text: #006c10;
+  --good-bg: #e7f6ea;
+  --bad-text: #bf3233;
+  --bad-bg: #fdecec;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --chip-rest-bg: #eef1f4;
+  --font: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0b0c0e;
+    --surface: #191b1e;
+    --ink: #eceef0;
+    --ink-2: #9aa1a9;
+    --line: #2b2e33;
+    --accent: #338ced;
+    --accent-deep: #6aabf1;
+    --meter-track: #0e3d7e;
+    --good-text: #53c556;
+    --good-bg: #122a16;
+    --bad-text: #ef6b6c;
+    --bad-bg: #3a1617;
+    --grid: #303030;
+    --axis: #474747;
+    --chip-rest-bg: #26292d;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0c0e;
+  --surface: #191b1e;
+  --ink: #eceef0;
+  --ink-2: #9aa1a9;
+  --line: #2b2e33;
+  --accent: #338ced;
+  --accent-deep: #6aabf1;
+  --meter-track: #0e3d7e;
+  --good-text: #53c556;
+  --good-bg: #122a16;
+  --bad-text: #ef6b6c;
+  --bad-bg: #3a1617;
+  --grid: #303030;
+  --axis: #474747;
+  --chip-rest-bg: #26292d;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap {
+  max-width: 700px;
+  margin: 0 auto;
+  padding-block: 28px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+header.page h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+header.page .date {
+  color: var(--ink-2);
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 20px;
+}
+.card h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.card .hint { color: var(--ink-2); font-size: 12.5px; margin: 0 0 12px; }
+
+/* ---- Hero ---- */
+.hero { text-align: left; padding: 20px 22px 22px; }
+.hero .label { font-size: 13px; color: var(--ink-2); }
+.hero .value {
+  font-size: 52px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin: 2px 0 6px;
+}
+.hero .value.empty { color: var(--ink-2); font-weight: 500; }
+.hero .sub { font-size: 13px; color: var(--ink-2); }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 3px 10px;
+  margin-bottom: 6px;
+}
+.chip.good { color: var(--good-text); background: var(--good-bg); }
+.chip.bad  { color: var(--bad-text);  background: var(--bad-bg); }
+.chip .ic { font-size: 12px; }
+
+/* ---- Stat tiles ---- */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.tile {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.tile .t-label { font-size: 12px; color: var(--ink-2); }
+.tile .t-value { font-size: 22px; font-weight: 700; margin-top: 2px; }
+.tile .t-unit { font-size: 13px; font-weight: 500; color: var(--ink-2); margin-left: 2px; }
+
+/* ---- Meter ---- */
+.meter-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: 13px; }
+.meter-row .pct { font-weight: 700; font-variant-numeric: tabular-nums; }
+.meter { height: 10px; border-radius: 999px; background: var(--meter-track); overflow: hidden; }
+.meter .fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width .25s ease; }
+@media (prefers-reduced-motion: reduce) { .meter .fill { transition: none; } }
+
+/* ---- Forms ---- */
+.badge-sample {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-deep);
+  background: var(--meter-track);
+  border-radius: 6px;
+  padding: 2px 8px;
+  margin-bottom: 10px;
+}
+.fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.field label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 4px; }
+input[type="number"], input[type="time"], input[type="date"] {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- Hour rows ---- */
+.hrows { display: flex; flex-direction: column; gap: 8px; }
+.hrow { display: flex; align-items: center; gap: 10px; }
+.hrow .hlabel {
+  flex: 0 0 118px;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.chip-rest {
+  font-size: 11px;
+  color: var(--ink-2);
+  background: var(--chip-rest-bg);
+  border-radius: 5px;
+  padding: 1px 6px;
+  flex: none;
+}
+.hrow input { flex: 1 1 auto; min-width: 0; }
+.hrow .unit { flex: none; font-size: 13px; color: var(--ink-2); }
+.hrow .del {
+  flex: none;
+  border: none;
+  background: none;
+  color: var(--ink-2);
+  font-size: 16px;
+  line-height: 1;
+  padding: 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.hrow .del:hover { color: var(--bad-text); background: var(--bad-bg); }
+.btn {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 8px;
+  padding: 8px 14px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.btn.primary:hover { background: var(--accent-deep); border-color: var(--accent-deep); }
+.btn-row { margin-top: 12px; }
+
+/* ---- Chart ---- */
+.chart-wrap { position: relative; }
+.chart-wrap svg { display: block; width: 100%; height: auto; }
+.bar { cursor: default; }
+.band:hover .bar { filter: brightness(0.9); }
+.tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 4px 8px;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+  display: none;
+  z-index: 2;
+}
+
+/* ---- Footer ---- */
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--ink-2); font-size: 12.5px; flex-wrap: wrap; }
+.reset-confirm { display: inline-flex; gap: 8px; align-items: center; }
+.btn.danger { color: var(--bad-text); }
+</style>
+
+<div class="wrap">
+  <header class="page">
+    <h1>오늘 몇 시 마감?</h1>
+    <div class="date" id="date-line"></div>
+  </header>
+
+  <section class="card hero">
+    <div class="label">예상 마감 시각</div>
+    <div class="value" id="hero-value">—</div>
+    <div id="hero-chip"></div>
+    <div class="sub" id="hero-sub">시간대별 완료 실적을 입력하면 자동으로 계산됩니다</div>
+  </section>
+
+  <section class="tiles">
+    <div class="tile"><div class="t-label">시간당 평균</div><div class="t-value"><span id="tile-rate">—</span><span class="t-unit">대/시</span></div></div>
+    <div class="tile"><div class="t-label">잔여 대수</div><div class="t-value"><span id="tile-remain">—</span><span class="t-unit">대</span></div></div>
+    <div class="tile"><div class="t-label">목표 달성 필요 속도</div><div class="t-value"><span id="tile-need">—</span><span class="t-unit">대/시</span></div></div>
+  </section>
+
+  <section class="card">
+    <div class="meter-row">
+      <span id="meter-label">완료 0 / 0대</span>
+      <span class="pct" id="meter-pct">0%</span>
+    </div>
+    <div class="meter"><div class="fill" id="meter-fill" style="width:0%"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>운영계획</h2>
+    <p class="hint">작업 조건을 입력하세요. 휴게시간은 운영 일자 요일에 따라 자동 설정되고(월 00:00~01:00 · 화~금 01:00~02:00) 마감 예측에서 자동 제외됩니다. 목표 마감은 퇴근 시각 20분 전으로 잡고, 시작보다 이른 시각은 다음날(익일)로, 예상·목표 마감은 10분 단위 내림으로 계산합니다.</p>
+    <span class="badge-sample" id="badge-sample" hidden>예시 데이터 — 실제 값으로 수정해 사용하세요</span>
+    <div class="fgrid">
+      <div class="field"><label for="f-date">운영 일자</label><input type="date" id="f-date"></div>
+      <div class="field"><label for="f-total">입고대수 (대)</label><input type="number" id="f-total" min="0" step="1" inputmode="numeric"></div>
+      <div class="field"><label for="f-start">작업 시작</label><input type="time" id="f-start"></div>
+      <div class="field"><label for="f-target">퇴근 시각</label><input type="time" id="f-target"></div>
+      <div class="field"><label for="f-bstart">휴게 시작</label><input type="time" id="f-bstart"></div>
+      <div class="field"><label for="f-bmin">휴게 시간 (분)</label><input type="number" id="f-bmin" min="0" step="5" inputmode="numeric"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>시간대별 완료 실적</h2>
+    <p class="hint">각 시간이 끝나면 그 시간에 완료한 대수를 입력하세요. 작업 시작 후 1시간이 지날 때마다 입력칸이 자동으로 추가되며, 휴게시간에 해당하는 시간대는 건너뜁니다.</p>
+    <div class="hrows" id="hrows"></div>
+    <div class="btn-row"><button class="btn primary" id="btn-add">+ 1시간 추가</button></div>
+  </section>
+
+  <section class="card">
+    <h2>시간당 처리량</h2>
+    <p class="hint">시간대별 완료 대수와 평균선</p>
+    <div class="chart-wrap" id="chart-wrap">
+      <div class="tooltip" id="chart-tip"></div>
+      <div id="chart"></div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>입력값은 이 브라우저에만 저장됩니다.</span>
+    <span id="reset-zone"><button class="btn danger" id="btn-reset">전체 초기화</button></span>
+  </footer>
+</div>
+
+<script>
+"use strict";
+var LS_KEY = "magam-state-v1";
+var $ = function (id) { return document.getElementById(id); };
+
+function todayStr() {
+  var d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function breakForDate(dstr) {
+  /* 휴게 규칙 — 월: 00:00~01:00, 화~금: 01:00~02:00, 주말: 자동 설정 없음 */
+  var d = new Date(dstr + "T00:00:00");
+  if (isNaN(d.getTime())) return null;
+  var dow = d.getDay();
+  if (dow === 1) return { bstart: "00:00", bmin: 60 };
+  if (dow >= 2 && dow <= 5) return { bstart: "01:00", bmin: 60 };
+  return null;
+}
+function defaultState() {
+  var br = breakForDate(todayStr());
+  return {
+    sample: false,
+    plan: { date: todayStr(), total: "", start: "", target: "", bstart: br ? br.bstart : "", bmin: br ? br.bmin : "" },
+    hours: [{ c: "" }]
+  };
+}
+function loadState() {
+  try {
+    var raw = localStorage.getItem(LS_KEY);
+    if (!raw) return defaultState();
+    var st = JSON.parse(raw);
+    if (!st || !st.plan || !Array.isArray(st.hours)) return defaultState();
+    return st;
+  } catch (e) { return defaultState(); }
+}
+function saveState() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* 저장 불가 환경에서도 동작 */ }
+}
+var state = loadState();
+
+/* ---- time helpers (minutes since 00:00) ---- */
+function toMin(s) {
+  if (!s || s.indexOf(":") < 0) return null;
+  var p = s.split(":");
+  return Number(p[0]) * 60 + Number(p[1]);
+}
+function fmtClock(min) {
+  min = Math.round(min);
+  var day = Math.floor(min / 1440);
+  var m = ((min % 1440) + 1440) % 1440;
+  var hh = String(Math.floor(m / 60)).padStart(2, "0");
+  var mm = String(m % 60).padStart(2, "0");
+  return (day >= 1 ? "익일 " : "") + hh + ":" + mm;
+}
+function fmtHourLabel(min) {
+  var m = ((min % 1440) + 1440) % 1440;
+  var h = Math.floor(m / 60), mm = m % 60;
+  return mm === 0 ? h + "시" : h + ":" + String(mm).padStart(2, "0");
+}
+function overlap(a0, a1, b0, b1) {
+  return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+}
+/* i번째 실적 시간대의 시작 시각 — 휴게로 꽉 찬 시간대는 건너뜀 */
+function slotStart(t0, b0, b1, i) {
+  var s = t0, idx = 0;
+  for (var guard = 0; guard < 48; guard++) {
+    var isBreak = b0 !== null && overlap(s, s + 60, b0, b1) >= 60;
+    if (!isBreak) {
+      if (idx === i) return s;
+      idx++;
+    }
+    s += 60;
+  }
+  return s;
+}
+
+/* ---- core calculation ---- */
+function compute(st) {
+  var t0 = toMin(st.plan.start);
+  if (t0 === null) t0 = 540;
+  var b0 = toMin(st.plan.bstart);
+  /* 야간작업: 시작보다 이른 시각은 다음날로 해석 */
+  if (b0 !== null && b0 < t0) b0 += 1440;
+  var bm = Number(st.plan.bmin) || 0;
+  var b1 = (b0 !== null && bm > 0) ? b0 + bm : null;
+  if (b1 === null) b0 = null;
+
+  var counts = st.hours.map(function (h) {
+    return (h.c === "" || h.c === null || isNaN(Number(h.c))) ? null : Math.max(0, Number(h.c));
+  });
+  var lastIdx = -1;
+  counts.forEach(function (c, i) { if (c !== null) lastIdx = i; });
+
+  var total = Math.max(0, Number(st.plan.total) || 0);
+  /* 입력은 퇴근 시각 — 목표 마감 = 퇴근 20분 전 */
+  var targetMin = toMin(st.plan.target);
+  if (targetMin !== null) targetMin -= 20;
+  if (targetMin !== null && targetMin <= t0) targetMin += 1440;
+  /* 목표 마감도 10분 단위 내림 */
+  if (targetMin !== null) targetMin = Math.floor(targetMin / 10) * 10;
+
+  var res = { t0: t0, b0: b0, b1: b1, counts: counts, lastIdx: lastIdx, total: total, targetMin: targetMin,
+              ready: false, completed: 0, remaining: total, rate: null, finish: null, diff: null, needRate: null,
+              done: false, breakAdded: 0, spanEnd: null };
+  if (lastIdx < 0) return res;
+
+  var completed = 0;
+  for (var i = 0; i <= lastIdx; i++) completed += counts[i] || 0;
+  var spanEnd = slotStart(t0, b0, b1, lastIdx) + 60;
+  var workMin = (spanEnd - t0) - (b0 !== null ? overlap(t0, spanEnd, b0, b1) : 0);
+
+  res.ready = true;
+  res.completed = completed;
+  res.remaining = Math.max(0, total - completed);
+  res.spanEnd = spanEnd;
+  res.rate = workMin > 0 ? completed / (workMin / 60) : null;
+  res.done = total > 0 && completed >= total;
+
+  if (res.done) {
+    res.finish = spanEnd;
+  } else if (res.rate && res.rate > 0) {
+    var f = spanEnd + (res.remaining / res.rate) * 60;
+    if (b0 !== null) {
+      var bs = Math.max(b0, spanEnd);
+      if (b1 > bs && bs < f) { res.breakAdded = b1 - bs; f += res.breakAdded; }
+    }
+    /* 마감시각은 10분 단위 내림 (41~49분 → 40분) */
+    res.finish = Math.floor(f / 10) * 10;
+  }
+  if (res.finish !== null && targetMin !== null) res.diff = targetMin - res.finish;
+
+  if (targetMin !== null && targetMin > spanEnd && res.remaining > 0) {
+    var wm = (targetMin - spanEnd) - (b0 !== null ? overlap(spanEnd, targetMin, b0, b1) : 0);
+    if (wm > 0) res.needRate = res.remaining / (wm / 60);
+  }
+  return res;
+}
+
+/* ---- rendering ---- */
+function fmtDateLine(dstr) {
+  var days = ["일", "월", "화", "수", "목", "금", "토"];
+  var d = new Date(dstr + "T00:00:00");
+  if (isNaN(d.getTime())) return "";
+  return d.getFullYear() + "년 " + (d.getMonth() + 1) + "월 " + d.getDate() + "일 (" + days[d.getDay()] + ")";
+}
+
+function renderHero(res) {
+  var v = $("hero-value"), chip = $("hero-chip"), sub = $("hero-sub");
+  chip.innerHTML = "";
+  if (!res.ready) {
+    v.textContent = "—"; v.classList.add("empty");
+    sub.textContent = "시간대별 완료 실적을 입력하면 자동으로 계산됩니다";
+    return;
+  }
+  v.classList.remove("empty");
+  if (res.done) {
+    v.textContent = "마감 완료";
+    sub.textContent = "입고 " + res.total + "대 전량 처리 (" + fmtClock(res.spanEnd) + " 기준)";
+    return;
+  }
+  if (res.finish === null) {
+    v.textContent = "—"; v.classList.add("empty");
+    sub.textContent = "완료 대수가 0이면 마감 시각을 계산할 수 없습니다";
+    return;
+  }
+  v.textContent = fmtClock(res.finish);
+  if (res.diff !== null) {
+    var d = Math.round(res.diff);
+    var el = document.createElement("span");
+    if (d >= 0) {
+      el.className = "chip good";
+      el.innerHTML = '<span class="ic">✓</span>' + (d === 0 ? "목표 정시 마감" : "목표보다 " + d + "분 여유");
+    } else {
+      el.className = "chip bad";
+      el.innerHTML = '<span class="ic">!</span>목표보다 ' + Math.abs(d) + "분 지연";
+    }
+    chip.appendChild(el);
+  }
+  var parts = ["잔여 " + res.remaining + "대", "평균 " + res.rate.toFixed(1) + "대/시 기준"];
+  if (res.targetMin !== null) parts.push("목표 마감 " + fmtClock(res.targetMin));
+  if (res.breakAdded > 0) parts.push("휴게 " + Math.round(res.breakAdded) + "분 반영");
+  sub.textContent = parts.join(" · ");
+}
+
+function renderTiles(res) {
+  $("tile-rate").textContent = res.ready && res.rate !== null ? res.rate.toFixed(1) : "—";
+  $("tile-remain").textContent = res.ready ? res.remaining : (res.total || "—");
+  $("tile-need").textContent = res.needRate !== null ? res.needRate.toFixed(1) : "—";
+}
+
+function renderMeter(res) {
+  var pct = res.total > 0 ? Math.min(100, Math.round(res.completed / res.total * 100)) : 0;
+  $("meter-label").textContent = "완료 " + res.completed + " / " + res.total + "대";
+  $("meter-pct").textContent = pct + "%";
+  $("meter-fill").style.width = pct + "%";
+}
+
+function renderRows(res) {
+  var box = $("hrows");
+  box.innerHTML = "";
+  state.hours.forEach(function (h, i) {
+    var s = slotStart(res.t0, res.b0, res.b1, i), e = s + 60;
+    var row = document.createElement("div");
+    row.className = "hrow";
+    var restMin = res.b0 !== null ? overlap(s, e, res.b0, res.b1) : 0;
+    row.innerHTML =
+      '<span class="hlabel">' + fmtClock(s) + "–" + fmtClock(e) + "</span>" +
+      (restMin > 0 ? '<span class="chip-rest">휴게 ' + Math.round(restMin) + "분</span>" : "") +
+      '<input type="number" min="0" step="1" inputmode="numeric" placeholder="완료 대수" id="hour-' + i + '">' +
+      '<span class="unit">대</span>' +
+      (i === state.hours.length - 1 && state.hours.length > 1
+        ? '<button class="del" data-del="' + i + '" aria-label="마지막 시간 삭제">×</button>' : "");
+    box.appendChild(row);
+    var inp = row.querySelector("input");
+    inp.value = (h.c === "" || h.c === null) ? "" : h.c;
+    inp.addEventListener("input", function () {
+      state.hours[i].c = inp.value === "" ? "" : Number(inp.value);
+      markEdited();
+      saveState();
+      renderOutputs();
+    });
+  });
+  box.querySelectorAll("[data-del]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      state.hours.pop();
+      markEdited();
+      saveState();
+      renderAll();
+    });
+  });
+}
+
+/* ---- chart ---- */
+function renderChart(res) {
+  var holder = $("chart");
+  var W = Math.max(300, holder.clientWidth || 600);
+  var H = 230;
+  var mL = 34, mR = 58, mT = 14, mB = 26;
+  var plotW = W - mL - mR, plotH = H - mT - mB;
+  var n = state.hours.length;
+  if (n === 0) { holder.innerHTML = ""; return; }
+
+  var vals = res.counts.map(function (c) { return c === null ? 0 : c; });
+  var maxVal = Math.max.apply(null, vals.concat([res.rate || 0, 1]));
+  var step = maxVal <= 5 ? 1 : maxVal <= 10 ? 2 : maxVal <= 25 ? 5 : maxVal <= 50 ? 10 : 20;
+  var yMax = Math.ceil(maxVal / step) * step;
+  var y = function (v) { return mT + plotH - (v / yMax) * plotH; };
+  var band = plotW / n;
+  var barW = Math.min(24, band * 0.55);
+
+  var s = "";
+  /* gridlines + y ticks */
+  for (var g = 0; g <= yMax; g += step) {
+    var gy = y(g);
+    s += '<line x1="' + mL + '" y1="' + gy + '" x2="' + (W - mR) + '" y2="' + gy + '" stroke="' +
+      (g === 0 ? "var(--axis)" : "var(--grid)") + '" stroke-width="1"/>';
+    s += '<text x="' + (mL - 6) + '" y="' + (gy + 3.5) + '" text-anchor="end" font-size="11" fill="var(--ink-2)" style="font-variant-numeric:tabular-nums">' + g + "</text>";
+  }
+  /* break shading */
+  if (res.b0 !== null) {
+    for (var i2 = 0; i2 < n; i2++) {
+      var hs = slotStart(res.t0, res.b0, res.b1, i2);
+      var ov = overlap(hs, hs + 60, res.b0, res.b1);
+      if (ov > 0) {
+        var bx = mL + band * i2 + (band - barW) / 2 - 3;
+        s += '<rect x="' + bx + '" y="' + mT + '" width="' + (barW + 6) + '" height="' + plotH + '" fill="var(--ink-2)" opacity="0.07"/>';
+      }
+    }
+  }
+  /* bars */
+  var labelEvery = n > 9 ? 2 : 1;
+  for (var i = 0; i < n; i++) {
+    var cx = mL + band * i + band / 2;
+    var bx2 = cx - barW / 2;
+    var c = res.counts[i];
+    s += '<g class="band" data-i="' + i + '">';
+    s += '<rect x="' + (mL + band * i) + '" y="' + mT + '" width="' + band + '" height="' + plotH + '" fill="transparent"/>';
+    if (c !== null && c > 0) {
+      var by = y(c), bh = mT + plotH - by;
+      var r = Math.min(4, bh);
+      s += '<path class="bar" fill="var(--accent)" d="M' + bx2 + " " + (by + r) +
+        " q0 -" + r + " " + r + " -" + r + " h" + (barW - 2 * r) +
+        " q" + r + " 0 " + r + " " + r + " v" + (bh - r) + " h-" + barW + ' z"/>';
+    }
+    if (i % labelEvery === 0) {
+      s += '<text x="' + cx + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="var(--ink-2)">' +
+        fmtHourLabel(slotStart(res.t0, res.b0, res.b1, i)) + "</text>";
+    }
+    s += "</g>";
+  }
+  /* average reference line */
+  if (res.ready && res.rate !== null) {
+    var ay = y(Math.min(res.rate, yMax));
+    s += '<line x1="' + mL + '" y1="' + ay + '" x2="' + (W - mR) + '" y2="' + ay +
+      '" stroke="var(--ink-2)" stroke-width="1.5" stroke-dasharray="4 3"/>';
+    s += '<text x="' + (W - mR + 6) + '" y="' + (ay + 3.5) + '" font-size="11" fill="var(--ink-2)">평균 ' + res.rate.toFixed(1) + "</text>";
+  }
+  holder.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="시간대별 완료 대수 차트">' + s + "</svg>";
+
+  /* hover tooltip */
+  var tip = $("chart-tip");
+  holder.querySelectorAll(".band").forEach(function (gEl) {
+    var i = Number(gEl.getAttribute("data-i"));
+    gEl.addEventListener("pointerenter", function () {
+      var c = res.counts[i];
+      var hs = slotStart(res.t0, res.b0, res.b1, i);
+      tip.textContent = fmtClock(hs) + "–" + fmtClock(hs + 60) + " · " + (c === null ? "미입력" : c + "대 완료");
+      var svg = holder.querySelector("svg");
+      var rect = svg.getBoundingClientRect();
+      var scale = rect.width / W;
+      tip.style.left = (mL + band * i + band / 2) * scale + "px";
+      tip.style.top = (mT * scale - 6) + "px";
+      tip.style.display = "block";
+    });
+    gEl.addEventListener("pointerleave", function () { tip.style.display = "none"; });
+  });
+}
+
+function renderOutputs() {
+  var res = compute(state);
+  renderHero(res);
+  renderTiles(res);
+  renderMeter(res);
+  renderChart(res);
+  return res;
+}
+function renderAll() {
+  $("date-line").textContent = fmtDateLine(state.plan.date);
+  $("badge-sample").hidden = !state.sample;
+  $("f-date").value = state.plan.date || "";
+  $("f-total").value = state.plan.total === "" ? "" : state.plan.total;
+  $("f-start").value = state.plan.start || "";
+  $("f-target").value = state.plan.target || "";
+  $("f-bstart").value = state.plan.bstart || "";
+  $("f-bmin").value = state.plan.bmin === "" ? "" : state.plan.bmin;
+  var res = compute(state);
+  renderRows(res);
+  renderOutputs();
+}
+function markEdited() {
+  if (state.sample) { state.sample = false; $("badge-sample").hidden = true; }
+}
+
+/* ---- plan input bindings ---- */
+function bindPlan(id, key, rerenderRows) {
+  $(id).addEventListener("input", function () {
+    state.plan[key] = $(id).value;
+    if (key === "date") {
+      $("date-line").textContent = fmtDateLine(state.plan.date);
+      var br = breakForDate(state.plan.date);
+      if (br) {
+        state.plan.bstart = br.bstart;
+        state.plan.bmin = br.bmin;
+        $("f-bstart").value = br.bstart;
+        $("f-bmin").value = br.bmin;
+      }
+    }
+    markEdited();
+    saveState();
+    if (rerenderRows) renderRows(compute(state));
+    renderOutputs();
+  });
+}
+bindPlan("f-date", "date", true);
+bindPlan("f-total", "total", false);
+bindPlan("f-start", "start", true);
+bindPlan("f-target", "target", false);
+bindPlan("f-bstart", "bstart", true);
+bindPlan("f-bmin", "bmin", true);
+
+$("btn-add").addEventListener("click", function () {
+  state.hours.push({ c: "" });
+  markEdited();
+  saveState();
+  renderAll();
+  var last = $("hour-" + (state.hours.length - 1));
+  if (last) last.focus();
+});
+
+/* ---- reset with inline confirm ---- */
+function showResetButton() {
+  var zone = $("reset-zone");
+  zone.innerHTML = "";
+  var b = document.createElement("button");
+  b.className = "btn danger";
+  b.id = "btn-reset";
+  b.textContent = "전체 초기화";
+  b.addEventListener("click", showResetConfirm);
+  zone.appendChild(b);
+}
+function showResetConfirm() {
+  var zone = $("reset-zone");
+  zone.innerHTML = '<span class="reset-confirm">모든 입력을 지울까요? ' +
+    '<button class="btn danger" id="btn-reset-yes">지우기</button>' +
+    '<button class="btn" id="btn-reset-no">취소</button></span>';
+  $("btn-reset-yes").addEventListener("click", function () {
+    try { localStorage.removeItem(LS_KEY); } catch (e) {}
+    state = defaultState();
+    saveState();
+    showResetButton();
+    renderAll();
+  });
+  $("btn-reset-no").addEventListener("click", showResetButton);
+}
+$("btn-reset").addEventListener("click", showResetConfirm);
+
+/* resize: re-render chart to fit */
+if (typeof ResizeObserver !== "undefined") {
+  try {
+    new ResizeObserver(function () { renderChart(compute(state)); }).observe($("chart"));
+  } catch (e) {}
+} else {
+  window.addEventListener("resize", function () { renderChart(compute(state)); });
+}
+
+renderAll();
+
+/* 시간 경과에 따라 실적 입력칸 자동 추가 */
+function autoGrowRows() {
+  var dstr = state.plan.date, t = state.plan.start;
+  if (!dstr || !t || t.indexOf(":") < 0) return;
+  var startDT = new Date(dstr + "T" + t + ":00");
+  if (isNaN(startDT.getTime())) return;
+  var elapsedMin = (Date.now() - startDT.getTime()) / 60000;
+  /* 시작 전이거나 24시간 넘은(지나간 날짜) 계획이면 추가 안 함 */
+  if (elapsedMin <= 0 || elapsedMin > 1440) return;
+  var res = compute(state);
+  if (res.done) return;
+  /* 진행 중 시간대 포함, 휴게로 꽉 찬 시간대는 칸 없음 */
+  var nowAbs = res.t0 + elapsedMin;
+  var want = 0;
+  for (var s = res.t0; s < nowAbs && want < 24; s += 60) {
+    if (res.b0 === null || overlap(s, s + 60, res.b0, res.b1) < 60) want++;
+  }
+  if (want > state.hours.length) {
+    while (state.hours.length < want) state.hours.push({ c: "" });
+    saveState();
+    renderAll();
+  }
+}
+autoGrowRows();
+setInterval(autoGrowRows, 30000);
+</script>
