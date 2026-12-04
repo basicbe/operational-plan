@@ -1,11 +1,11 @@
-<title>오늘 몇 시 마감?</title>
+<title>오늘 몇 시 하차 마감?</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* Layout: one centered column of cards on a cool-grey plane; the hero figure (예상 마감 시각) leads. */
+/* Layout: one centered column of cards on a cool-grey plane; the hero figure (예상 하차 마감 시각) leads. */
 :root {
   color-scheme: light;
   --bg: #f4f6f8;
@@ -253,12 +253,12 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); ou
 
 <div class="wrap">
   <header class="page">
-    <h1>오늘 몇 시 마감?</h1>
+    <h1>오늘 몇 시 하차 마감?</h1>
     <div class="date" id="date-line"></div>
   </header>
 
   <section class="card hero">
-    <div class="label">예상 마감 시각</div>
+    <div class="label">예상 하차 마감 시각</div>
     <div class="value" id="hero-value">—</div>
     <div id="hero-chip"></div>
     <div class="sub" id="hero-sub">시간대별 완료 실적을 입력하면 자동으로 계산됩니다</div>
@@ -280,7 +280,7 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); ou
 
   <section class="card">
     <h2>운영계획</h2>
-    <p class="hint">작업 조건을 입력하세요. 식사 시간은 1시간으로, 운영 일자 요일에 따라 자동 설정되고(월 00:00~01:00 · 화~금 01:00~02:00) 마감 예측에서 자동 제외됩니다. 목표 마감은 퇴근 시각 20분 전으로 잡고, 시작보다 이른 시각은 다음날로, 예상·목표 마감은 10분 단위 내림으로 계산합니다.</p>
+    <p class="hint">작업 조건을 입력하세요. 식사 시간은 1시간으로, 운영 일자 요일에 따라 자동 설정되고(월 00:00~01:00 · 화~금 01:00~02:00) 하차 마감 예측에서 자동 제외됩니다. 목표 하차 마감은 퇴근 시각 20분 전으로 잡고, 시작보다 이른 시각은 다음날로, 예상·목표 하차 마감은 10분 단위 내림으로 계산합니다.</p>
     <span class="badge-sample" id="badge-sample" hidden>예시 데이터 — 실제 값으로 수정해 사용하세요</span>
     <div class="fgrid">
       <div class="field"><label for="f-date">운영 일자</label><input type="date" id="f-date"></div>
@@ -420,11 +420,11 @@ function compute(st) {
   counts.forEach(function (c, i) { if (c !== null) lastIdx = i; });
 
   var total = Math.max(0, Number(st.plan.total) || 0);
-  /* 입력은 퇴근 시각 — 목표 마감 = 퇴근 20분 전 */
+  /* 입력은 퇴근 시각 — 목표 하차 마감 = 퇴근 20분 전 */
   var targetMin = toMin(st.plan.target);
   if (targetMin !== null) targetMin -= 20;
   if (targetMin !== null && targetMin <= t0) targetMin += 1440;
-  /* 목표 마감도 10분 단위 내림 */
+  /* 목표 하차 마감도 10분 단위 내림 */
   if (targetMin !== null) targetMin = Math.floor(targetMin / 10) * 10;
 
   var res = { t0: t0, b0: b0, b1: b1, counts: counts, lastIdx: lastIdx, total: total, targetMin: targetMin,
@@ -452,7 +452,7 @@ function compute(st) {
       var bs = Math.max(b0, spanEnd);
       if (b1 > bs && bs < f) { res.breakAdded = b1 - bs; f += res.breakAdded; }
     }
-    /* 마감시각은 10분 단위 내림 (41~49분 → 40분) */
+    /* 하차 마감 시각은 10분 단위 내림 (41~49분 → 40분) */
     res.finish = Math.floor(f / 10) * 10;
   }
   if (res.finish !== null && targetMin !== null) res.diff = targetMin - res.finish;
@@ -482,13 +482,13 @@ function renderHero(res) {
   }
   v.classList.remove("empty");
   if (res.done) {
-    v.textContent = "마감 완료";
+    v.textContent = "하차 마감 완료";
     sub.textContent = "입고 " + res.total + "대 전량 처리 (" + fmtClock(res.spanEnd) + " 기준)";
     return;
   }
   if (res.finish === null) {
     v.textContent = "—"; v.classList.add("empty");
-    sub.textContent = "완료 대수가 0이면 마감 시각을 계산할 수 없습니다";
+    sub.textContent = "완료 대수가 0이면 하차 마감 시각을 계산할 수 없습니다";
     return;
   }
   v.textContent = fmtClock(res.finish);
@@ -497,7 +497,7 @@ function renderHero(res) {
     var el = document.createElement("span");
     if (d >= 0) {
       el.className = "chip good";
-      el.innerHTML = '<span class="ic">✓</span>' + (d === 0 ? "목표 정시 마감" : "목표보다 " + d + "분 여유");
+      el.innerHTML = '<span class="ic">✓</span>' + (d === 0 ? "목표 정시 하차 마감" : "목표보다 " + d + "분 여유");
     } else {
       el.className = "chip bad";
       el.innerHTML = '<span class="ic">!</span>목표보다 ' + Math.abs(d) + "분 지연";
@@ -505,7 +505,7 @@ function renderHero(res) {
     chip.appendChild(el);
   }
   var parts = ["잔여 " + res.remaining + "대", "평균 " + res.rate.toFixed(1) + "대/시 기준"];
-  if (res.targetMin !== null) parts.push("목표 마감 " + fmtClock(res.targetMin));
+  if (res.targetMin !== null) parts.push("목표 하차 마감 " + fmtClock(res.targetMin));
   if (res.breakAdded > 0) parts.push("식사 " + Math.round(res.breakAdded) + "분 반영");
   sub.textContent = parts.join(" · ");
 }
