@@ -293,7 +293,7 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); ou
 
   <section class="card">
     <h2>시간대별 완료 실적</h2>
-    <p class="hint">각 시간이 끝나면 그 시간에 완료한 대수를 입력하세요. 시간대는 항상 정시(00분) 기준으로 끊기며(예: 20:10 시작 → 20:10–21:00, 21:00–22:00 …), 정시가 지날 때마다 입력칸이 자동으로 추가되고, 정시에 시작하는 식사 시간대는 건너뛰고, 식사가 정시가 아니면 식사 전후를 한 칸으로 묶습니다(예: 23:30 식사 → 23:00–01:00).</p>
+    <p class="hint">각 시간이 끝나면 그 시간에 완료한 대수를 입력하세요. 시간대는 항상 정시(00분) 기준으로 끊기며(시작이 20분 이후면 첫 칸은 다음다음 정시까지 묶습니다. 예: 20:20 시작 → 20:20–22:00, 20:10 시작 → 20:10–21:00), 정시가 지날 때마다 입력칸이 자동으로 추가되고, 정시에 시작하는 식사 시간대는 건너뛰고, 식사가 정시가 아니면 식사 전후를 한 칸으로 묶습니다(예: 23:30 식사 → 23:00–01:00).</p>
     <div class="hrows" id="hrows"></div>
     <div class="btn-row"><button class="btn primary" id="btn-add">+ 1시간 추가</button></div>
   </section>
@@ -374,26 +374,28 @@ function fmtHourLabel(min) {
 function overlap(a0, a1, b0, b1) {
   return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
 }
-/* 시간대는 정시(00분) 기준으로 끊음 — 20:10 시작이면 첫 시간대는 20:10~21:00 */
+/* 시간대는 정시(00분) 기준으로 끊음 */
 function nextHour(s) {
   return Math.floor(s / 60) * 60 + 60;
 }
-/* 시간대 끝 — 다음 정시. 단 식사가 시간대 중간에 시작하면 식사가 끝난 뒤 정시까지 한 칸으로 묶음 (23:30 식사 → 23:00~01:00) */
-function nextCut(s, b0, b1) {
+/* 시간대 끝 — 다음 정시. 시작이 20분 이후면 첫 칸은 그다음 정시까지 묶음 (20:20 시작 → 20:20~22:00, 20:10 시작 → 20:10~21:00).
+   식사가 시간대 중간에 시작하면 식사가 끝난 뒤 정시까지 한 칸으로 묶음 (23:30 식사 → 23:00~01:00) */
+function nextCut(s, b0, b1, t0) {
   var e = nextHour(s);
+  if (s === t0 && s % 60 >= 20) e += 60;
   if (b0 !== null && b0 > s && b0 < e) e = Math.ceil(b1 / 60) * 60;
   return e;
 }
 /* i번째 실적 시간대 {s, e} — 식사로 꽉 찬 시간대는 건너뜀 */
 function slot(t0, b0, b1, i) {
-  var s = t0, e = nextCut(s, b0, b1), idx = 0;
+  var s = t0, e = nextCut(s, b0, b1, t0), idx = 0;
   for (var guard = 0; guard < 48; guard++) {
     var isBreak = b0 !== null && overlap(s, e, b0, b1) >= e - s;
     if (!isBreak) {
       if (idx === i) break;
       idx++;
     }
-    s = e; e = nextCut(s, b0, b1);
+    s = e; e = nextCut(s, b0, b1, t0);
   }
   return { s: s, e: e };
 }
@@ -753,7 +755,7 @@ function autoGrowRows() {
   /* 진행 중 시간대 포함, 식사로 꽉 찬 시간대는 칸 없음 */
   var nowAbs = res.t0 + elapsedMin;
   var want = 0;
-  for (var s = res.t0, e = nextCut(s, res.b0, res.b1); s < nowAbs && want < 24; s = e, e = nextCut(s, res.b0, res.b1)) {
+  for (var s = res.t0, e = nextCut(s, res.b0, res.b1, res.t0); s < nowAbs && want < 24; s = e, e = nextCut(s, res.b0, res.b1, res.t0)) {
     if (res.b0 === null || overlap(s, e, res.b0, res.b1) < e - s) want++;
   }
   if (want > state.hours.length) {
