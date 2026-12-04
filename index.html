@@ -280,7 +280,7 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); ou
 
   <section class="card">
     <h2>운영계획</h2>
-    <p class="hint">작업 조건을 입력하세요. 휴게시간은 운영 일자 요일에 따라 자동 설정되고(월 00:00~01:00 · 화~금 01:00~02:00) 마감 예측에서 자동 제외됩니다. 목표 마감은 퇴근 시각 20분 전으로 잡고, 시작보다 이른 시각은 다음날(익일)로, 예상·목표 마감은 10분 단위 내림으로 계산합니다.</p>
+    <p class="hint">작업 조건을 입력하세요. 휴게시간은 운영 일자 요일에 따라 자동 설정되고(월 00:00~01:00 · 화~금 01:00~02:00) 마감 예측에서 자동 제외됩니다. 목표 마감은 퇴근 시각 20분 전으로 잡고, 시작보다 이른 시각은 다음날로, 예상·목표 마감은 10분 단위 내림으로 계산합니다.</p>
     <span class="badge-sample" id="badge-sample" hidden>예시 데이터 — 실제 값으로 수정해 사용하세요</span>
     <div class="fgrid">
       <div class="field"><label for="f-date">운영 일자</label><input type="date" id="f-date"></div>
@@ -294,7 +294,7 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); ou
 
   <section class="card">
     <h2>시간대별 완료 실적</h2>
-    <p class="hint">각 시간이 끝나면 그 시간에 완료한 대수를 입력하세요. 작업 시작 후 1시간이 지날 때마다 입력칸이 자동으로 추가되며, 휴게시간에 해당하는 시간대는 건너뜁니다.</p>
+    <p class="hint">각 시간이 끝나면 그 시간에 완료한 대수를 입력하세요. 시간대는 항상 정시(00분) 기준으로 끊기며(예: 20:10 시작 → 20:10–21:00, 21:00–22:00 …), 정시가 지날 때마다 입력칸이 자동으로 추가되고, 휴게시간에 해당하는 시간대는 건너뜁니다.</p>
     <div class="hrows" id="hrows"></div>
     <div class="btn-row"><button class="btn primary" id="btn-add">+ 1시간 추가</button></div>
   </section>
@@ -362,11 +362,10 @@ function toMin(s) {
 }
 function fmtClock(min) {
   min = Math.round(min);
-  var day = Math.floor(min / 1440);
   var m = ((min % 1440) + 1440) % 1440;
   var hh = String(Math.floor(m / 60)).padStart(2, "0");
   var mm = String(m % 60).padStart(2, "0");
-  return (day >= 1 ? "익일 " : "") + hh + ":" + mm;
+  return hh + ":" + mm;
 }
 function fmtHourLabel(min) {
   var m = ((min % 1440) + 1440) % 1440;
@@ -376,18 +375,25 @@ function fmtHourLabel(min) {
 function overlap(a0, a1, b0, b1) {
   return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
 }
-/* i번째 실적 시간대의 시작 시각 — 휴게로 꽉 찬 시간대는 건너뜀 */
-function slotStart(t0, b0, b1, i) {
-  var s = t0, idx = 0;
+/* 시간대는 정시(00분) 기준으로 끊음 — 20:10 시작이면 첫 시간대는 20:10~21:00 */
+function nextHour(s) {
+  return Math.floor(s / 60) * 60 + 60;
+}
+/* i번째 실적 시간대 {s, e} — 휴게로 꽉 찬 시간대는 건너뜀 */
+function slot(t0, b0, b1, i) {
+  var s = t0, e = nextHour(s), idx = 0;
   for (var guard = 0; guard < 48; guard++) {
-    var isBreak = b0 !== null && overlap(s, s + 60, b0, b1) >= 60;
+    var isBreak = b0 !== null && overlap(s, e, b0, b1) >= e - s;
     if (!isBreak) {
-      if (idx === i) return s;
+      if (idx === i) break;
       idx++;
     }
-    s += 60;
+    s = e; e = s + 60;
   }
-  return s;
+  return { s: s, e: e };
+}
+function slotStart(t0, b0, b1, i) {
+  return slot(t0, b0, b1, i).s;
 }
 
 /* ---- core calculation ---- */
@@ -422,7 +428,7 @@ function compute(st) {
 
   var completed = 0;
   for (var i = 0; i <= lastIdx; i++) completed += counts[i] || 0;
-  var spanEnd = slotStart(t0, b0, b1, lastIdx) + 60;
+  var spanEnd = slot(t0, b0, b1, lastIdx).e;
   var workMin = (spanEnd - t0) - (b0 !== null ? overlap(t0, spanEnd, b0, b1) : 0);
 
   res.ready = true;
@@ -515,7 +521,7 @@ function renderRows(res) {
   var box = $("hrows");
   box.innerHTML = "";
   state.hours.forEach(function (h, i) {
-    var s = slotStart(res.t0, res.b0, res.b1, i), e = s + 60;
+    var sl = slot(res.t0, res.b0, res.b1, i), s = sl.s, e = sl.e;
     var row = document.createElement("div");
     row.className = "hrow";
     var restMin = res.b0 !== null ? overlap(s, e, res.b0, res.b1) : 0;
@@ -575,8 +581,8 @@ function renderChart(res) {
   /* break shading */
   if (res.b0 !== null) {
     for (var i2 = 0; i2 < n; i2++) {
-      var hs = slotStart(res.t0, res.b0, res.b1, i2);
-      var ov = overlap(hs, hs + 60, res.b0, res.b1);
+      var sl2 = slot(res.t0, res.b0, res.b1, i2);
+      var ov = overlap(sl2.s, sl2.e, res.b0, res.b1);
       if (ov > 0) {
         var bx = mL + band * i2 + (band - barW) / 2 - 3;
         s += '<rect x="' + bx + '" y="' + mT + '" width="' + (barW + 6) + '" height="' + plotH + '" fill="var(--ink-2)" opacity="0.07"/>';
@@ -619,8 +625,8 @@ function renderChart(res) {
     var i = Number(gEl.getAttribute("data-i"));
     gEl.addEventListener("pointerenter", function () {
       var c = res.counts[i];
-      var hs = slotStart(res.t0, res.b0, res.b1, i);
-      tip.textContent = fmtClock(hs) + "–" + fmtClock(hs + 60) + " · " + (c === null ? "미입력" : c + "대 완료");
+      var sl = slot(res.t0, res.b0, res.b1, i);
+      tip.textContent = fmtClock(sl.s) + "–" + fmtClock(sl.e) + " · " + (c === null ? "미입력" : c + "대 완료");
       var svg = holder.querySelector("svg");
       var rect = svg.getBoundingClientRect();
       var scale = rect.width / W;
@@ -745,8 +751,8 @@ function autoGrowRows() {
   /* 진행 중 시간대 포함, 휴게로 꽉 찬 시간대는 칸 없음 */
   var nowAbs = res.t0 + elapsedMin;
   var want = 0;
-  for (var s = res.t0; s < nowAbs && want < 24; s += 60) {
-    if (res.b0 === null || overlap(s, s + 60, res.b0, res.b1) < 60) want++;
+  for (var s = res.t0, e = nextHour(s); s < nowAbs && want < 24; s = e, e = s + 60) {
+    if (res.b0 === null || overlap(s, e, res.b0, res.b1) < e - s) want++;
   }
   if (want > state.hours.length) {
     while (state.hours.length < want) state.hours.push({ c: "" });
