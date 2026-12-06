@@ -371,6 +371,9 @@ function fmtHourLabel(min) {
   var h = Math.floor(m / 60), mm = m % 60;
   return mm === 0 ? h + "시" : h + ":" + String(mm).padStart(2, "0");
 }
+/* 표시용 정수 — 시간당 평균은 소수점 버림, 필요 속도는 소수점 올림 (부동소수 오차는 먼저 정리) */
+function fmtRate(v) { return String(Math.floor(Math.round(v * 1e6) / 1e6)); }
+function fmtNeed(v) { return String(Math.ceil(Math.round(v * 1e6) / 1e6)); }
 function overlap(a0, a1, b0, b1) {
   return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
 }
@@ -517,16 +520,16 @@ function renderHero(res) {
     }
     chip.appendChild(el);
   }
-  var parts = ["잔여 " + res.remaining + "대", "평균 " + res.rate.toFixed(1) + "대/시 기준"];
+  var parts = ["잔여 " + res.remaining + "대", "평균 " + fmtRate(res.rate) + "대/시 기준"];
   if (res.targetMin !== null) parts.push("목표 하차 마감 " + fmtClock(res.targetMin));
   if (res.breakAdded > 0) parts.push("식사 " + Math.round(res.breakAdded) + "분 반영");
   sub.textContent = parts.join(" · ");
 }
 
 function renderTiles(res) {
-  $("tile-rate").textContent = res.ready && res.rate !== null ? res.rate.toFixed(1) : "—";
+  $("tile-rate").textContent = res.ready && res.rate !== null ? fmtRate(res.rate) : "—";
   $("tile-remain").textContent = res.ready ? res.remaining : (res.total || "—");
-  $("tile-need").textContent = res.needRate !== null ? res.needRate.toFixed(1) : "—";
+  $("tile-need").textContent = res.needRate !== null ? fmtNeed(res.needRate) : "—";
 }
 
 function renderMeter(res) {
@@ -634,7 +637,7 @@ function renderChart(res) {
     var ay = y(Math.min(res.rate, yMax));
     s += '<line x1="' + mL + '" y1="' + ay + '" x2="' + (W - mR) + '" y2="' + ay +
       '" stroke="var(--ink-2)" stroke-width="1.5" stroke-dasharray="4 3"/>';
-    s += '<text x="' + (W - mR + 6) + '" y="' + (ay + 3.5) + '" font-size="11" fill="var(--ink-2)">평균 ' + res.rate.toFixed(1) + "</text>";
+    s += '<text x="' + (W - mR + 6) + '" y="' + (ay + 3.5) + '" font-size="11" fill="var(--ink-2)">평균 ' + fmtRate(res.rate) + "</text>";
   }
   holder.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="시간대별 완료 대수 차트">' + s + "</svg>";
 
