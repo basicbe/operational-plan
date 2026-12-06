@@ -280,7 +280,7 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); ou
 
   <section class="card">
     <h2>운영계획</h2>
-    <p class="hint">작업 조건을 입력하세요. 식사 시간은 1시간으로, 운영 일자 요일에 따라 자동 설정되고(월 00:00~01:00 · 화~금 01:00~02:00) 하차 마감 예측에서 자동 제외됩니다. 목표 하차 마감은 퇴근 시각 20분 전으로 잡고, 시작보다 이른 시각은 다음날로, 예상·목표 하차 마감은 10분 단위 내림으로 계산합니다.</p>
+    <p class="hint">작업 조건을 입력하세요. 식사 시간은 1시간으로, 운영 일자 요일에 따라 자동 설정되고(월 00:00~01:00 · 화~금 01:00~02:00) 하차 마감 예측에서 자동 제외됩니다. 목표 하차 마감은 퇴근 시각 20분 전으로 잡고, 시작보다 이른 시각은 다음날로, 예상·목표 하차 마감은 10분 단위 내림으로 계산합니다. 목표 달성 필요 속도는 목표 하차 마감 기준이며, 예상 하차 마감이 목표보다 빠르면 예상 하차 마감 시각 기준으로 계산합니다.</p>
     <span class="badge-sample" id="badge-sample" hidden>예시 데이터 — 실제 값으로 수정해 사용하세요</span>
     <div class="fgrid">
       <div class="field"><label for="f-date">운영 일자</label><input type="date" id="f-date"></div>
@@ -446,6 +446,7 @@ function compute(st) {
   res.rate = workMin > 0 ? completed / (workMin / 60) : null;
   res.done = total > 0 && completed >= total;
 
+  var finishRaw = null;
   if (res.done) {
     res.finish = spanEnd;
   } else if (res.rate && res.rate > 0) {
@@ -454,13 +455,23 @@ function compute(st) {
       var bs = Math.max(b0, spanEnd);
       if (b1 > bs && bs < f) { res.breakAdded = b1 - bs; f += res.breakAdded; }
     }
+    finishRaw = f;
     /* 하차 마감 시각은 10분 단위 내림 (41~49분 → 40분) */
     res.finish = Math.floor(f / 10) * 10;
   }
   if (res.finish !== null && targetMin !== null) res.diff = targetMin - res.finish;
 
+  /* 필요 속도 — 기준은 목표 하차 마감. 예상 하차 마감이 목표보다 빠르면 예상 하차 마감 시각에 맞춤 */
   if (targetMin !== null && targetMin > spanEnd && res.remaining > 0) {
-    var wm = (targetMin - spanEnd) - (b0 !== null ? overlap(spanEnd, targetMin, b0, b1) : 0);
+    var workUntil = function (t) {
+      return (t - spanEnd) - (b0 !== null ? overlap(spanEnd, t, b0, b1) : 0);
+    };
+    var wm = workUntil(targetMin);
+    if (res.finish !== null && res.finish < targetMin) {
+      wm = workUntil(res.finish);
+      /* 10분 내림으로 남은 작업 시간이 없어지면 내림 전 예상 시각 기준 */
+      if (wm <= 0) wm = workUntil(finishRaw);
+    }
     if (wm > 0) res.needRate = res.remaining / (wm / 60);
   }
   return res;
